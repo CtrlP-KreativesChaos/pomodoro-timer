@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 400;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 2.5rem;
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 0;
+      background: #0f0f1e;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 2.5rem;
+    }
+
+    .mode-tabs button {
+      border: none;
+      background: transparent;
+      color: #666;
+      padding: 7px 18px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-tabs button.active {
+      background: #e94560;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin-bottom: 2.5rem;
+    }
+
+    .timer-ring svg {
+      transform: rotate(-90deg);
+      width: 240px;
+      height: 240px;
+    }
+
+    .timer-ring svg circle {
+      fill: none;
+      stroke-width: 6;
+    }
+
+    #ring-bg { stroke: #0f0f1e; }
+    #ring-progress {
+      stroke: #e94560;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.3s;
+    }
+
+    .timer-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    #time {
+      font-size: 3.5rem;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      line-height: 1;
+    }
+
+    #mode-label {
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 6px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 2.5rem;
+    }
+
+    #btn-start {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      padding: 14px 48px;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    #btn-start:hover { background: #c73652; }
+    #btn-start:active { transform: scale(0.97); }
+
+    #btn-reset {
+      background: transparent;
+      border: 1px solid #333;
+      color: #666;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    #btn-reset:hover { border-color: #666; color: #ccc; }
+
+    .stats {
+      display: flex;
+      gap: 32px;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 300;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: #666;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .tomatoes {
+      margin-top: 1.5rem;
+      font-size: 1.3rem;
+      letter-spacing: 4px;
+      min-height: 1.5rem;
+    }
+
+    .break-color #ring-progress { stroke: #0fbcf9; }
+    .break-color #btn-start { background: #0fbcf9; }
+    .break-color #btn-start:hover { background: #0d9fd4; }
+  </style>
+</head>
+<body>
+  <h1>Pomodoro</h1>
+
+  <div class="mode-tabs">
+    <button class="active" data-mode="focus" data-minutes="25">Fokus</button>
+    <button data-mode="short" data-minutes="5">Kurze Pause</button>
+    <button data-mode="long" data-minutes="15">Lange Pause</button>
+  </div>
+
+  <div class="timer-ring">
+    <svg viewBox="0 0 240 240">
+      <circle id="ring-bg" cx="120" cy="120" r="107"/>
+      <circle id="ring-progress" cx="120" cy="120" r="107"/>
+    </svg>
+    <div class="timer-display">
+      <div id="time">25:00</div>
+      <div id="mode-label">Fokus</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-start">START</button>
+    <button id="btn-reset" title="Zurücksetzen">↺</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="stat-sessions">0</div>
+      <div class="stat-label">Sessions</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="stat-minutes">0</div>
+      <div class="stat-label">Minuten</div>
+    </div>
+  </div>
+  <div class="tomatoes" id="tomatoes"></div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 107;
+    const ring = document.getElementById('ring-progress');
+    ring.style.strokeDasharray = CIRCUMFERENCE;
+
+    let totalSeconds, remaining, interval, running = false;
+    let sessions = 0, totalMinutes = 0;
+    let currentMode = 'focus';
+
+    const modeLabels = { focus: 'Fokus', short: 'Kurze Pause', long: 'Lange Pause' };
+
+    function setProgress(frac) {
+      ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - frac);
+    }
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function updateDisplay() {
+      document.getElementById('time').textContent = formatTime(remaining);
+      setProgress(remaining / totalSeconds);
+    }
+
+    function loadMode(mode, minutes) {
+      clearInterval(interval);
+      running = false;
+      currentMode = mode;
+      totalSeconds = minutes * 60;
+      remaining = totalSeconds;
+      document.getElementById('btn-start').textContent = 'START';
+      document.getElementById('mode-label').textContent = modeLabels[mode];
+      document.body.className = mode === 'focus' ? '' : 'break-color';
+      updateDisplay();
+    }
+
+    document.querySelectorAll('.mode-tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tabs button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadMode(btn.dataset.mode, parseInt(btn.dataset.minutes));
+      });
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      if (running) {
+        clearInterval(interval);
+        running = false;
+        document.getElementById('btn-start').textContent = 'WEITER';
+      } else {
+        running = true;
+        document.getElementById('btn-start').textContent = 'PAUSE';
+        interval = setInterval(() => {
+          remaining--;
+          updateDisplay();
+          if (remaining <= 0) {
+            clearInterval(interval);
+            running = false;
+            document.getElementById('btn-start').textContent = 'START';
+            if (currentMode === 'focus') {
+              sessions++;
+              totalMinutes += 25;
+              document.getElementById('stat-sessions').textContent = sessions;
+              document.getElementById('stat-minutes').textContent = totalMinutes;
+              document.getElementById('tomatoes').textContent = '🍅'.repeat(Math.min(sessions, 8));
+            }
+            notify();
+          }
+        }, 1000);
+      }
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      const active = document.querySelector('.mode-tabs button.active');
+      loadMode(active.dataset.mode, parseInt(active.dataset.minutes));
+    });
+
+    function notify() {
+      const msgs = {
+        focus: 'Fokus-Session abgeschlossen! Zeit für eine Pause.',
+        short: 'Pause vorbei — zurück an die Arbeit!',
+        long: 'Lange Pause beendet — bereit für die nächste Runde?'
+      };
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Pomodoro', { body: msgs[currentMode], icon: '' });
+      }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.15, 0.3].forEach((t, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = i === 2 ? 880 : 660;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.3);
+      });
+    }
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    loadMode('focus', 25);
+  </script>
+</body>
+</html>
